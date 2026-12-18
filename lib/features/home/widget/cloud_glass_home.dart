@@ -101,42 +101,42 @@ class CloudGlassPalette {
     if (brightness == Brightness.dark) {
       return CloudGlassPalette(
         isDark: true,
-        scaffoldBg: const Color(0xff283c60),
-        skyGradient: const [Color(0xff526d99), Color(0xff809bbd), Color(0xff4d6289), Color(0xff252e50)],
-        cloudColor: const Color(0x65eef4ff),
+        scaffoldBg: const Color(0xff172033),
+        skyGradient: const [Color(0xff1a2438), Color(0xff25334c), Color(0xff1d2940), Color(0xff172033)],
+        cloudColor: const Color(0x2e8fb4e6),
         textPrimary: Colors.white,
-        textSecondary: Colors.white70,
-        accent: const Color(0xffa9e8da),
-        delayGreen: const Color(0xffb6ffdc),
-        delayYellow: const Color(0xffffdfa0),
-        delayRed: const Color(0xffffb5bf),
-        cardGradientStart: Colors.white.withValues(alpha: 0.18),
-        cardGradientSelectedStart: Colors.white.withValues(alpha: 0.28),
-        cardGradientEnd: Colors.white.withValues(alpha: 0.06),
-        cardBorder: Colors.white.withValues(alpha: 0.28),
-        cardBorderSelected: Colors.white.withValues(alpha: 0.78),
-        divider: Colors.white24,
-        mtsActiveBg: const Color(0xffa9e8da).withValues(alpha: 0.24),
-        mtsActiveBorder: const Color(0xffb6ffdc).withValues(alpha: 0.85),
+        textSecondary: const Color(0xffb9c7dc),
+        accent: const Color(0xff8fe3f2),
+        delayGreen: const Color(0xff7df0b8),
+        delayYellow: const Color(0xffffd27a),
+        delayRed: const Color(0xffff8f9e),
+        cardGradientStart: const Color(0x7a121a2a),
+        cardGradientSelectedStart: const Color(0x99243a5c),
+        cardGradientEnd: const Color(0x571e2a42),
+        cardBorder: const Color(0x29ffffff),
+        cardBorderSelected: const Color(0xb38fe3f2),
+        divider: const Color(0x24ffffff),
+        mtsActiveBg: const Color(0x3d6fd8ee),
+        mtsActiveBorder: const Color(0xd98fe3f2),
         mtsActiveText: const Color(0xffd7fff0),
       );
     }
 
     return CloudGlassPalette(
       isDark: false,
-      scaffoldBg: const Color(0xffc9daf0),
-      skyGradient: const [Color(0xffe6f0fb), Color(0xffcbdcf1), Color(0xffaec6e4), Color(0xff8faed4)],
-      cloudColor: const Color(0x99ffffff),
-      textPrimary: const Color(0xff132238),
-      textSecondary: const Color(0xff38506e),
-      accent: const Color(0xff0b7a68),
-      delayGreen: const Color(0xff0d7a4a),
-      delayYellow: const Color(0xff9a6200),
-      delayRed: const Color(0xffb82339),
-      cardGradientStart: Colors.white.withValues(alpha: 0.68),
-      cardGradientSelectedStart: Colors.white.withValues(alpha: 0.86),
-      cardGradientEnd: Colors.white.withValues(alpha: 0.42),
-      cardBorder: Colors.white.withValues(alpha: 0.75),
+      scaffoldBg: const Color(0xff9fb4cf),
+      skyGradient: const [Color(0xffa9bdd6), Color(0xff93aac9), Color(0xff7f99bb), Color(0xff6e89ad)],
+      cloudColor: const Color(0x66f2f7ff),
+      textPrimary: const Color(0xff0f1c30),
+      textSecondary: const Color(0xff2c4260),
+      accent: const Color(0xff0b6f86),
+      delayGreen: const Color(0xff0b6e42),
+      delayYellow: const Color(0xff8a5700),
+      delayRed: const Color(0xffa81d33),
+      cardGradientStart: const Color(0xc7e3ecf7),
+      cardGradientSelectedStart: const Color(0xe6eef6ff),
+      cardGradientEnd: const Color(0x8fc9d8ea),
+      cardBorder: const Color(0xb3ffffff),
       cardBorderSelected: const Color(0xff1f5d99).withValues(alpha: 0.78),
       divider: const Color(0xff132238).withValues(alpha: 0.14),
       mtsActiveBg: const Color(0xff0b7a68).withValues(alpha: 0.18),
@@ -421,418 +421,542 @@ class CloudGlassHome extends StatelessWidget {
           SafeArea(
             child: DefaultTextStyle.merge(
               style: TextStyle(color: palette.textPrimary),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
+              child: Column(
                 children: [
-                  // Top Cloud Glass VPN Connection Card
-                  _glassCard(
-                    palette,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 20, 18, 24),
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
+                        // Top Cloud Glass VPN Connection Card
+                        _glassCard(
+                          palette,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    s.vpnConnectionHeader,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      letterSpacing: 1.4,
-                                      fontWeight: FontWeight.w600,
-                                      color: palette.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 7),
-                                  Text(
-                                    busy
-                                        ? s.busy
-                                        : connected
-                                        ? s.connected
-                                        : s.disconnected,
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w600,
-                                      color: palette.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    active?.name ?? s.noProfileSelected,
-                                    style: TextStyle(color: palette.accent, fontWeight: FontWeight.w500),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if (statusSubtitle != null && statusSubtitle!.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(statusSubtitle!, style: TextStyle(fontSize: 12, color: palette.textSecondary)),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            // Right side: Main VPN switch + compact МТС БС glass toggle directly below it
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Semantics(
-                                  toggled: connected,
-                                  label: s.vpnConnectionHeader,
-                                  child: Transform.scale(
-                                    scale: 1.15,
-                                    child: Switch(
-                                      key: const ValueKey('cloud_glass_vpn_switch'),
-                                      value: connected,
-                                      activeThumbColor: palette.accent,
-                                      onChanged: busy || active == null ? null : onToggle,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Tooltip(
-                                  message: s.mtsBsTooltip,
-                                  child: Semantics(
-                                    button: true,
-                                    toggled: mtsBsEnabled,
-                                    label: s.mtsBsLabel,
-                                    child: Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        key: const ValueKey('mts_bs_toggle'),
-                                        borderRadius: BorderRadius.circular(18),
-                                        onTap: busy ? null : onToggleMtsBs,
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 180),
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(18),
-                                            color: mtsBsEnabled ? palette.mtsActiveBg : palette.cardGradientEnd,
-                                            border: Border.all(
-                                              color: mtsBsEnabled ? palette.mtsActiveBorder : palette.cardBorder,
-                                              width: mtsBsEnabled ? 1.3 : 1.0,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 7,
-                                                height: 7,
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: mtsBsEnabled
-                                                      ? palette.delayGreen
-                                                      : palette.textSecondary.withValues(alpha: 0.55),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                s.mtsBsLabel,
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: mtsBsEnabled ? palette.mtsActiveText : palette.textPrimary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        if (active?.coreUnsupportedNotice case final notice?) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              color: palette.delayYellow.withValues(alpha: 0.16),
-                              border: Border.all(color: palette.delayYellow.withValues(alpha: 0.45)),
-                            ),
-                            child: Text(notice, style: TextStyle(fontSize: 12, color: palette.textPrimary)),
-                          ),
-                        ],
-                        Divider(height: 30, color: palette.divider),
-                        Row(
-                          children: [
-                            _metric(palette, s.downloadLabel, connected ? download : '—'),
-                            _metric(palette, s.uploadLabel, connected ? upload : '—'),
-                            _metric(
-                              palette,
-                              s.urlTestLabel,
-                              connected ? _formatDelay(active, s) : '—',
-                              color: activeDelayColor,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // Profiles Header + Add Button
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${s.profilesTitle}  ${profiles.length}',
-                          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: palette.textPrimary),
-                        ),
-                      ),
-                      if (autoTest && connected)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Text(
-                            '● LIVE',
-                            style: TextStyle(color: palette.delayGreen, fontSize: 11, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      Semantics(
-                        key: const ValueKey('profile_add_button'),
-                        button: true,
-                        label: s.addProfileTooltip,
-                        child: IconButton(
-                          onPressed: onAdd,
-                          icon: Icon(Icons.add_rounded, color: palette.textPrimary),
-                          tooltip: s.addProfileTooltip,
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  // Auto URL-test Card (interval 1/3/5/10, default 3s)
-                  _glassCard(
-                    palette,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.autoTestTitle,
-                                    style: TextStyle(fontWeight: FontWeight.w600, color: palette.textPrimary),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    autoTest
-                                        ? '${s.autoTestIntervalPrefix} $intervalSeconds ${s.autoTestIntervalSuffix}'
-                                        : s.autoTestOff,
-                                    style: TextStyle(color: palette.textSecondary, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              key: const ValueKey('cloud_glass_auto_test_switch'),
-                              value: autoTest,
-                              activeThumbColor: palette.accent,
-                              onChanged: onAutoTest,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: [
-                            for (final sec in kAutoUrlTestIntervals)
-                              ChoiceChip(
-                                key: ValueKey('auto_test_interval_$sec'),
-                                label: Text('$sec ${s.autoTestIntervalSuffix}'),
-                                selected: intervalSeconds == sec,
-                                onSelected: onIntervalChanged == null ? null : (_) => onIntervalChanged!(sec),
-                                visualDensity: VisualDensity.compact,
-                                side: BorderSide(
-                                  color: intervalSeconds == sec ? palette.cardBorderSelected : palette.cardBorder,
-                                ),
-                                backgroundColor: palette.cardGradientEnd,
-                                selectedColor: palette.mtsActiveBg,
-                                labelStyle: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: palette.textPrimary,
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(s.autoTestActiveOnlyNote, style: TextStyle(fontSize: 11, color: palette.textSecondary)),
-                      ],
-                    ),
-                    radius: 20,
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  if (profiles.isEmpty)
-                    _glassCard(palette, Text(s.emptyProfilesMessage, style: TextStyle(color: palette.textPrimary))),
-
-                  // Profile List Cards
-                  for (final p in profiles)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _glassCard(
-                        palette,
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: () => onSelect(p.id),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    p.id == activeId ? Icons.radio_button_checked : Icons.radio_button_off,
-                                    size: 20,
-                                    color: p.id == activeId ? palette.accent : palette.textSecondary,
-                                  ),
-                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                p.name,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: palette.textPrimary,
-                                                ),
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            if (p.protocolBadge case final badge?) ...[
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  borderRadius: BorderRadius.circular(10),
-                                                  color: palette.mtsActiveBg,
-                                                  border: Border.all(color: palette.mtsActiveBorder),
-                                                ),
-                                                child: Text(
-                                                  badge,
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: palette.mtsActiveText,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                        if (p.detail.isNotEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.only(top: 2),
-                                            child: Text(
-                                              p.detail,
-                                              style: TextStyle(color: palette.textSecondary, fontSize: 12),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                        Text(
+                                          s.vpnConnectionHeader,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            letterSpacing: 1.4,
+                                            fontWeight: FontWeight.w600,
+                                            color: palette.textSecondary,
                                           ),
+                                        ),
+                                        const SizedBox(height: 7),
+                                        Text(
+                                          busy
+                                              ? s.busy
+                                              : connected
+                                              ? s.connected
+                                              : s.disconnected,
+                                          style: TextStyle(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w600,
+                                            color: palette.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          active?.name ?? s.noProfileSelected,
+                                          style: TextStyle(color: palette.accent, fontWeight: FontWeight.w500),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        if (statusSubtitle != null && statusSubtitle!.isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            statusSubtitle!,
+                                            style: TextStyle(fontSize: 12, color: palette.textSecondary),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Tooltip(
-                                    message: p.delayTooltip ?? s.urlTestLabel,
-                                    child: Text(
-                                      _formatDelay(p, s),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13,
-                                        color: cloudGlassDelayColor(p.delayMs, p.delayStatus, palette),
+                                  const SizedBox(width: 12),
+                                  // Right side: Main VPN switch + compact МТС БС glass toggle directly below it
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Semantics(
+                                        toggled: connected,
+                                        label: s.vpnConnectionHeader,
+                                        child: Transform.scale(
+                                          scale: 1.15,
+                                          child: Switch(
+                                            key: const ValueKey('cloud_glass_vpn_switch'),
+                                            value: connected,
+                                            thumbColor: WidgetStateProperty.resolveWith(
+                                              (states) => states.contains(WidgetState.selected)
+                                                  ? (palette.isDark ? const Color(0xff0d1a2b) : Colors.white)
+                                                  : (palette.isDark
+                                                        ? const Color(0xffc3d2e6)
+                                                        : const Color(0xff4a6284)),
+                                            ),
+                                            trackColor: WidgetStateProperty.resolveWith(
+                                              (states) => states.contains(WidgetState.selected)
+                                                  ? (palette.isDark ? const Color(0xff7fd6ee) : const Color(0xff2f7fb8))
+                                                  : (palette.isDark
+                                                        ? const Color(0xff22304a).withValues(alpha: 0.85)
+                                                        : const Color(0xffd6e1ef).withValues(alpha: 0.85)),
+                                            ),
+                                            trackOutlineColor: WidgetStateProperty.resolveWith(
+                                              (states) => states.contains(WidgetState.selected)
+                                                  ? (palette.isDark ? const Color(0xffa9e8f7) : const Color(0xff2f7fb8))
+                                                  : Colors.white.withValues(alpha: palette.isDark ? 0.28 : 0.8),
+                                            ),
+                                            onChanged: busy || active == null ? null : onToggle,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 8),
+                                      Tooltip(
+                                        message: s.mtsBsTooltip,
+                                        child: Semantics(
+                                          button: true,
+                                          toggled: mtsBsEnabled,
+                                          label: s.mtsBsLabel,
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            child: InkWell(
+                                              key: const ValueKey('mts_bs_toggle'),
+                                              borderRadius: BorderRadius.circular(18),
+                                              onTap: busy ? null : onToggleMtsBs,
+                                              child: AnimatedContainer(
+                                                duration: const Duration(milliseconds: 180),
+                                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                                decoration: BoxDecoration(
+                                                  borderRadius: BorderRadius.circular(18),
+                                                  color: mtsBsEnabled ? palette.mtsActiveBg : palette.cardGradientEnd,
+                                                  border: Border.all(
+                                                    color: mtsBsEnabled ? palette.mtsActiveBorder : palette.cardBorder,
+                                                    width: mtsBsEnabled ? 1.3 : 1.0,
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    Container(
+                                                      width: 7,
+                                                      height: 7,
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: mtsBsEnabled
+                                                            ? palette.delayGreen
+                                                            : palette.textSecondary.withValues(alpha: 0.55),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Text(
+                                                      s.mtsBsLabel,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w600,
+                                                        color: mtsBsEnabled
+                                                            ? palette.mtsActiveText
+                                                            : palette.textPrimary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  if (p.trailingActions != null) ...[const SizedBox(width: 4), p.trailingActions!],
                                 ],
                               ),
+                              if (active?.coreUnsupportedNotice case final notice?) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    color: palette.delayYellow.withValues(alpha: 0.16),
+                                    border: Border.all(color: palette.delayYellow.withValues(alpha: 0.45)),
+                                  ),
+                                  child: Text(notice, style: TextStyle(fontSize: 12, color: palette.textPrimary)),
+                                ),
+                              ],
+                              Divider(height: 30, color: palette.divider),
+                              Row(
+                                children: [
+                                  _metric(palette, s.downloadLabel, connected ? download : '—'),
+                                  _metric(palette, s.uploadLabel, connected ? upload : '—'),
+                                  _metric(
+                                    palette,
+                                    s.urlTestLabel,
+                                    connected ? _formatDelay(active, s) : '—',
+                                    color: activeDelayColor,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Profiles Header + Add Button
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${s.profilesTitle}  ${profiles.length}',
+                                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: palette.textPrimary),
+                              ),
                             ),
-                            if (p.extraContent != null) ...[const SizedBox(height: 8), p.extraContent!],
+                            if (autoTest && connected)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: Text(
+                                  '● LIVE',
+                                  style: TextStyle(
+                                    color: palette.delayGreen,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            Semantics(
+                              key: const ValueKey('profile_add_button'),
+                              button: true,
+                              label: s.addProfileTooltip,
+                              child: IconButton(
+                                onPressed: onAdd,
+                                icon: Icon(Icons.add_rounded, color: palette.textPrimary),
+                                tooltip: s.addProfileTooltip,
+                              ),
+                            ),
                           ],
                         ),
-                        selected: p.id == activeId,
-                        radius: 20,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      ),
-                    ),
 
-                  // Manual URL-test Trigger Button
-                  _glassCard(
-                    palette,
-                    TextButton.icon(
-                      key: const ValueKey('cloud_glass_test_active_button'),
-                      onPressed: !connected || active == null || activeTesting ? null : onTestActive,
-                      icon: Icon(Icons.refresh_rounded, color: palette.textPrimary),
-                      label: Text(
-                        s.testActiveButton,
-                        style: TextStyle(color: palette.textPrimary, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    radius: 18,
-                    padding: const EdgeInsets.all(4),
-                  ),
+                        const SizedBox(height: 8),
 
-                  const SizedBox(height: 16),
-
-                  // Bottom Glass Quick-Route Bar (preserves real go_router routes)
-                  _glassCard(
-                    palette,
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Tooltip(
-                          message: s.homeTooltip,
-                          child: Icon(Icons.home_rounded, color: palette.accent),
-                        ),
-                        if (onProxies != null)
-                          IconButton(
-                            onPressed: onProxies,
-                            icon: Icon(Icons.flash_on_outlined, color: palette.textPrimary),
-                            tooltip: s.proxiesTooltip,
+                        // Auto URL-test Card (interval 1/3/5/10, default 3s)
+                        _glassCard(
+                          palette,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          s.autoTestTitle,
+                                          style: TextStyle(fontWeight: FontWeight.w600, color: palette.textPrimary),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          autoTest
+                                              ? '${s.autoTestIntervalPrefix} $intervalSeconds ${s.autoTestIntervalSuffix}'
+                                              : s.autoTestOff,
+                                          style: TextStyle(color: palette.textSecondary, fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Switch(
+                                    key: const ValueKey('cloud_glass_auto_test_switch'),
+                                    value: autoTest,
+                                    thumbColor: WidgetStateProperty.resolveWith(
+                                      (states) => states.contains(WidgetState.selected)
+                                          ? (palette.isDark ? const Color(0xff0d1a2b) : Colors.white)
+                                          : (palette.isDark ? const Color(0xffc3d2e6) : const Color(0xff4a6284)),
+                                    ),
+                                    trackColor: WidgetStateProperty.resolveWith(
+                                      (states) => states.contains(WidgetState.selected)
+                                          ? (palette.isDark ? const Color(0xff7fd6ee) : const Color(0xff2f7fb8))
+                                          : (palette.isDark
+                                                ? const Color(0xff22304a).withValues(alpha: 0.85)
+                                                : const Color(0xffd6e1ef).withValues(alpha: 0.85)),
+                                    ),
+                                    trackOutlineColor: WidgetStateProperty.resolveWith(
+                                      (states) => states.contains(WidgetState.selected)
+                                          ? (palette.isDark ? const Color(0xffa9e8f7) : const Color(0xff2f7fb8))
+                                          : Colors.white.withValues(alpha: palette.isDark ? 0.28 : 0.8),
+                                    ),
+                                    onChanged: onAutoTest,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  for (final sec in kAutoUrlTestIntervals)
+                                    _GlassIntervalPill(
+                                      key: ValueKey('auto_test_interval_$sec'),
+                                      palette: palette,
+                                      label: '$sec ${s.autoTestIntervalSuffix}',
+                                      selected: intervalSeconds == sec,
+                                      onTap: onIntervalChanged == null ? null : () => onIntervalChanged!(sec),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                s.autoTestActiveOnlyNote,
+                                style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                              ),
+                            ],
                           ),
-                        IconButton(
-                          onPressed: onAdd,
-                          icon: Icon(Icons.add_circle_outline_rounded, color: palette.textPrimary),
-                          tooltip: s.addProfileTooltip,
+                          radius: 20,
                         ),
-                        IconButton(
-                          onPressed: onSettings,
-                          icon: Icon(Icons.settings_outlined, color: palette.textPrimary),
-                          tooltip: s.settingsTooltip,
+
+                        const SizedBox(height: 12),
+
+                        if (profiles.isEmpty)
+                          _glassCard(
+                            palette,
+                            Text(s.emptyProfilesMessage, style: TextStyle(color: palette.textPrimary)),
+                          ),
+
+                        // Profile List Cards
+                        for (final p in profiles)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _glassCard(
+                              palette,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(18),
+                                    onTap: () => onSelect(p.id),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          p.id == activeId ? Icons.radio_button_checked : Icons.radio_button_off,
+                                          size: 20,
+                                          color: p.id == activeId ? palette.accent : palette.textSecondary,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Flexible(
+                                                    child: Text(
+                                                      p.name,
+                                                      style: TextStyle(
+                                                        fontWeight: FontWeight.w600,
+                                                        color: palette.textPrimary,
+                                                      ),
+                                                      maxLines: 2,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  if (p.protocolBadge case final badge?) ...[
+                                                    const SizedBox(width: 6),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        borderRadius: BorderRadius.circular(10),
+                                                        color: palette.mtsActiveBg,
+                                                        border: Border.all(color: palette.mtsActiveBorder),
+                                                      ),
+                                                      child: Text(
+                                                        badge,
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight: FontWeight.w600,
+                                                          color: palette.mtsActiveText,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                              if (p.detail.isNotEmpty)
+                                                Padding(
+                                                  padding: const EdgeInsets.only(top: 2),
+                                                  child: Text(
+                                                    p.detail,
+                                                    style: TextStyle(color: palette.textSecondary, fontSize: 12),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Tooltip(
+                                          message: p.delayTooltip ?? s.urlTestLabel,
+                                          child: Text(
+                                            _formatDelay(p, s),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                              color: cloudGlassDelayColor(p.delayMs, p.delayStatus, palette),
+                                            ),
+                                          ),
+                                        ),
+                                        if (p.trailingActions != null) ...[
+                                          const SizedBox(width: 4),
+                                          p.trailingActions!,
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  if (p.extraContent != null) ...[const SizedBox(height: 8), p.extraContent!],
+                                ],
+                              ),
+                              selected: p.id == activeId,
+                              radius: 20,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            ),
+                          ),
+
+                        // Manual URL-test Trigger Button
+                        _glassCard(
+                          palette,
+                          TextButton.icon(
+                            key: const ValueKey('cloud_glass_test_active_button'),
+                            onPressed: !connected || active == null || activeTesting ? null : onTestActive,
+                            icon: Icon(Icons.refresh_rounded, color: palette.textPrimary),
+                            label: Text(
+                              s.testActiveButton,
+                              style: TextStyle(color: palette.textPrimary, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          radius: 18,
+                          padding: const EdgeInsets.all(4),
                         ),
                       ],
                     ),
-                    radius: 20,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  ),
+                  // Bottom Glass Quick-Route Bar pinned to the bottom (real go_router routes)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+                    child: _glassCard(
+                      palette,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Tooltip(
+                            message: s.homeTooltip,
+                            child: Icon(Icons.home_rounded, color: palette.accent),
+                          ),
+                          if (onProxies != null)
+                            IconButton(
+                              onPressed: onProxies,
+                              icon: Icon(Icons.flash_on_outlined, color: palette.textPrimary),
+                              tooltip: s.proxiesTooltip,
+                            ),
+                          IconButton(
+                            onPressed: onAdd,
+                            icon: Icon(Icons.add_circle_outline_rounded, color: palette.textPrimary),
+                            tooltip: s.addProfileTooltip,
+                          ),
+                          IconButton(
+                            onPressed: onSettings,
+                            icon: Icon(Icons.settings_outlined, color: palette.textPrimary),
+                            tooltip: s.settingsTooltip,
+                          ),
+                        ],
+                      ),
+                      radius: 20,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Frosted glass pill for the auto URL-test interval (1/3/5/10 s).
+/// Cool slate glass when idle, glowing ice-cyan glass when selected.
+class _GlassIntervalPill extends StatelessWidget {
+  const _GlassIntervalPill({
+    super.key,
+    required this.palette,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CloudGlassPalette palette;
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = palette.isDark;
+    final idleFill = dark
+        ? const Color(0xff22304a).withValues(alpha: 0.55)
+        : const Color(0xffd3e0ef).withValues(alpha: 0.7);
+    final selectedFill = dark
+        ? const Color(0xff6fd8ee).withValues(alpha: 0.26)
+        : const Color(0xff2f7fb8).withValues(alpha: 0.22);
+    final idleBorder = Colors.white.withValues(alpha: dark ? 0.16 : 0.7);
+    final selectedBorder = dark ? const Color(0xff8fe3f2) : const Color(0xff1f6f9f);
+    final selectedText = dark ? const Color(0xffd6f7ff) : const Color(0xff0d4a70);
+    final radius = BorderRadius.circular(999);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              color: selected ? selectedFill : idleFill,
+              border: Border.all(color: selected ? selectedBorder : idleBorder, width: selected ? 1.3 : 1.0),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: selectedBorder.withValues(alpha: dark ? 0.35 : 0.2),
+                        blurRadius: 12,
+                        spreadRadius: 0.5,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[Icon(Icons.check_rounded, size: 14, color: selectedText), const SizedBox(width: 4)],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? selectedText : palette.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

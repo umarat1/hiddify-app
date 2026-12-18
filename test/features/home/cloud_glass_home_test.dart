@@ -91,6 +91,7 @@ void main() {
       expect(added, isTrue);
 
       await tester.scrollUntilVisible(find.text('Turkey Backup'), 150);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Turkey Backup'));
       expect(selectedId, 'p2');
 
