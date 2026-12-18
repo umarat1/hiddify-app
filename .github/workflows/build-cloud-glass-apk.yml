@@ -1,6 +1,6 @@
-# Builds installable Android APKs (arm64-v8a, armeabi-v7a, x86_64 and universal) of the
-# Cloud Glass UI branch. Release builds are signed with the debug key when no keystore is
-# configured (android/app/build.gradle), so the APKs can be installed directly.
+# Builds the installable nova Android arm64 APK (Cloud Glass UI + embedded libqwdtt.so).
+# Release builds are signed with the debug key when no keystore is configured
+# (android/app/build.gradle), so the APK can be installed directly over previous builds.
 name: Build Cloud Glass APK
 
 on:
@@ -18,12 +18,14 @@ on:
 
 env:
   CHANNEL: prod
+  QWDTT_REPO: https://github.com/makriq-org/qwdtt.git
+  QWDTT_COMMIT: d73765eb618296e345fa43dcf6a0a7934eb1deeb
 
 jobs:
   apk:
     name: android-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -33,6 +35,27 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
+
+      - name: Set up Go for libqwdtt.so
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Build embedded libqwdtt.so (arm64-v8a)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/qwdtt
+          git clone "$QWDTT_REPO" /tmp/qwdtt
+          cd /tmp/qwdtt
+          git checkout --detach "$QWDTT_COMMIT"
+          cd go_client
+          mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a"
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0             go build -trimpath -ldflags='-s -w -checklinkname=0'             -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so" .
+          chmod 755 "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so"
+          ls -lh "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so"
+          file "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so"
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -51,19 +74,24 @@ jobs:
         with:
           platform: android-apk
 
-      - name: Show the core library
-        run: ls -la android/app/libs
+      - name: Show native libraries
+        run: |
+          ls -la android/app/libs
+          ls -la android/app/src/main/jniLibs/arm64-v8a
 
       - name: Resolve Maven Central through Google's mirror
         run: |
           mkdir -p ~/.gradle/init.d
           cp .github/gradle/maven-central-mirror.init.gradle ~/.gradle/init.d/
 
-      - name: Build
+      - name: Build arm64 release APK
         run: |
           set -o pipefail
+          APP_COMMIT="$(git rev-parse --short=7 HEAD)"
           for wait in 90 180 0; do
-            if make android-apk-release 2>&1 | tee build.log; then exit 0; fi
+            if flutter build apk --release --target-platform android-arm64 --split-per-abi               --target lib/main_prod.dart               --dart-define=commit="$APP_COMMIT" 2>&1 | tee build.log; then
+              exit 0
+            fi
             if [[ $wait == 0 ]] || ! grep -qE 'status code 429|Could not (GET|resolve)|while downloading artifacts' build.log; then
               exit 1
             fi
@@ -71,22 +99,21 @@ jobs:
             sleep "$wait"
           done
 
-      - name: Collect the APKs
+      - name: Collect and verify nova-arm64.apk
         run: |
-          mkdir out
+          set -euo pipefail
+          mkdir -p out
           ls -R build/app/outputs
           apk=build/app/outputs/flutter-apk
-          cp $apk/*arm64-v8a*.apk out/Hiddify-CloudGlass-arm64.apk || echo "no arm64 apk"
-          cp $apk/*armeabi-v7a*.apk out/Hiddify-CloudGlass-arm7.apk || echo "no arm7 apk"
-          cp $apk/*x86_64*.apk out/Hiddify-CloudGlass-x86_64.apk || echo "no x64 apk"
-          cp $apk/app-release.apk out/Hiddify-CloudGlass-universal.apk || echo "no universal apk"
-          ls -la out
-          test -s out/Hiddify-CloudGlass-arm64.apk
+          cp "$apk"/*arm64-v8a*.apk out/nova-arm64.apk
+          ls -lh out/nova-arm64.apk
+          test -s out/nova-arm64.apk
+          unzip -l out/nova-arm64.apk | grep 'lib/arm64-v8a/libqwdtt.so'
 
-      - name: Upload the APKs
+      - name: Upload nova-arm64.apk
         uses: actions/upload-artifact@v7
         with:
-          name: hiddify-cloud-glass-apk
+          name: nova-arm64-apk
           path: out
           retention-days: 30
           compression-level: 0

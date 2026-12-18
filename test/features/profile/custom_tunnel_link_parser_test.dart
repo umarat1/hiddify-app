@@ -5,12 +5,13 @@ import 'package:hiddify/features/profile/data/custom_tunnel_link_parser.dart';
 
 void main() {
   group('CustomTunnelLinkParser', () {
-    test('parses qwdtt:// link with peer, hashes, workers, port, and name', () {
+    test('parses qwdtt://config link with peer, hashes, workers, port, and name', () {
       const link =
-          'qwdtt://?peer=fra.example.com:56000&pass=secretpass&hashes=h1,h2,h3&port=9000&workers=16&name=France%205';
+          'qwdtt://config?peer=fra.example.com:56000&pass=secretpass&hashes=h1,h2,h3&port=9000&workers=16&name=France%205';
       final parsed = CustomTunnelLinkParser.parseLine(link);
       expect(parsed, isNotNull);
       expect(parsed!.kind, CustomTunnelKind.qwdtt);
+      expect(parsed.isQwdttTunnel, isTrue);
       expect(parsed.scheme, 'qwdtt');
       expect(parsed.endpoint, 'fra.example.com:56000');
       expect(parsed.localPort, 9000);
@@ -19,11 +20,24 @@ void main() {
       expect(parsed.name, 'France 5');
     });
 
+    test('parses legacy colon-delimited wdtt:// link', () {
+      const link = 'wdtt://1.2.3.4:56000:56001:9000:mypass:vkhash1#Legacy%20WDTT';
+      final parsed = CustomTunnelLinkParser.parseLine(link);
+      expect(parsed, isNotNull);
+      expect(parsed!.kind, CustomTunnelKind.wdtt);
+      expect(parsed.isQwdttTunnel, isTrue);
+      expect(parsed.endpoint, '1.2.3.4:56000');
+      expect(parsed.localPort, 9000);
+      expect(parsed.vkHashesCount, 1);
+      expect(parsed.name, 'Legacy WDTT');
+    });
+
     test('parses wdtt:// link with authority and fragment', () {
       const link = 'wdtt://norway.example.com:443?pass=abc#Norway%20WDTT';
       final parsed = CustomTunnelLinkParser.parseLine(link);
       expect(parsed, isNotNull);
       expect(parsed!.kind, CustomTunnelKind.wdtt);
+      expect(parsed.isQwdttTunnel, isTrue);
       expect(parsed.endpoint, 'norway.example.com:443');
       expect(parsed.name, 'Norway WDTT');
     });
@@ -33,6 +47,7 @@ void main() {
       final parsed = CustomTunnelLinkParser.parseLine(link);
       expect(parsed, isNotNull);
       expect(parsed!.kind, CustomTunnelKind.vkTeam);
+      expect(parsed.isQwdttTunnel, isFalse);
       expect(parsed.isEncryptedPayload, isTrue);
       expect(parsed.name, 'VK Team Node');
     });
@@ -59,6 +74,38 @@ void main() {
       expect(CustomTunnelLinkParser.parseLine('not a link'), isNull);
     });
 
+    test('marks qWDTT-only profiles as supported and VK Team-only as unsupported', () {
+      const qwdttOnly = 'qwdtt://config?peer=1.2.3.4:56000&pass=secret&hashes=h1&name=MyNode';
+      final qwdttExt = CustomTunnelLinkParser.extractFromContent(qwdttOnly);
+      expect(qwdttExt.isOnlyUnsupportedVkTeam, isFalse);
+      expect(qwdttExt.qwdttLinks.length, 1);
+      final qwdttHeaders = CustomTunnelLinkParser.buildMetadataHeaders(
+        qwdttExt.links,
+        coreUnsupportedOnly: qwdttExt.isOnlyUnsupportedVkTeam,
+      );
+      expect(CustomTunnelLinkParser.isCoreUnsupportedProfile(qwdttHeaders), isFalse);
+      expect(CustomTunnelLinkParser.qwdttUrisFromHeaders(qwdttHeaders), [qwdttOnly]);
+
+      // Legacy v6.0.0-cloud-glass.2 DB row that had unsupportedCore=true for qWDTT:
+      expect(
+        CustomTunnelLinkParser.isCoreUnsupportedProfile({
+          CustomTunnelLinkParser.headerUnsupportedCore: true,
+          CustomTunnelLinkParser.headerKinds: 'qWDTT',
+        }),
+        isFalse,
+      );
+
+      // VK Team-only profile stays flagged as unsupported:
+      const mrttOnly = 'mrtt://QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0NTY3ODkw#VK%20Bridge';
+      final mrttExt = CustomTunnelLinkParser.extractFromContent(mrttOnly);
+      expect(mrttExt.isOnlyUnsupportedVkTeam, isTrue);
+      final mrttHeaders = CustomTunnelLinkParser.buildMetadataHeaders(
+        mrttExt.links,
+        coreUnsupportedOnly: mrttExt.isOnlyUnsupportedVkTeam,
+      );
+      expect(CustomTunnelLinkParser.isCoreUnsupportedProfile(mrttHeaders), isTrue);
+    });
+
     test('extracts custom tunnel links from base64 mixed subscription cleanly', () {
       const plain = '''
 vless://11111111-1111-1111-1111-111111111111@no.example.com:443?security=tls#Norway
@@ -68,12 +115,14 @@ mrtt://QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo0NTY3ODkw#VK%20Bridge
       final b64 = base64Encode(utf8.encode(plain));
       final extracted = CustomTunnelLinkParser.extractFromContent(b64);
       expect(extracted.links.length, 2);
+      expect(extracted.qwdttLinks.length, 1);
       expect(extracted.standardLines.length, 1);
       expect(extracted.isOnlyCustomLinks, isFalse);
+      expect(extracted.isOnlyUnsupportedVkTeam, isFalse);
 
       final headers = CustomTunnelLinkParser.buildMetadataHeaders(
         extracted.links,
-        coreUnsupportedOnly: extracted.isOnlyCustomLinks,
+        coreUnsupportedOnly: extracted.isOnlyUnsupportedVkTeam,
       );
       expect(CustomTunnelLinkParser.isCoreUnsupportedProfile(headers), isFalse);
       expect(CustomTunnelLinkParser.customKindsBadge(headers), 'VK Team, qWDTT');

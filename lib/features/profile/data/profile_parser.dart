@@ -355,7 +355,10 @@ class ProfileParser with InfraLogger {
     final extracted = CustomTunnelLinkParser.extractFromContent(content);
     if (extracted.hasCustomLinks) {
       merged.addAll(
-        CustomTunnelLinkParser.buildMetadataHeaders(extracted.links, coreUnsupportedOnly: extracted.isOnlyCustomLinks),
+        CustomTunnelLinkParser.buildMetadataHeaders(
+          extracted.links,
+          coreUnsupportedOnly: extracted.isOnlyUnsupportedVkTeam,
+        ),
       );
     }
     return merged;

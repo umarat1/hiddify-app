@@ -10,6 +10,7 @@ import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/core/router/dialog/widgets/admin_bg_service_dialogs.dart';
 import 'package:hiddify/core/utils/exception_handler.dart';
 import 'package:hiddify/features/connection/data/mts_bs_chain_builder.dart';
+import 'package:hiddify/features/connection/data/qwdtt_runner.dart';
 import 'package:hiddify/features/connection/model/connection_failure.dart';
 import 'package:hiddify/features/connection/model/connection_status.dart';
 import 'package:hiddify/features/connection/notifier/mts_bs_notifier.dart';
@@ -50,7 +51,8 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
     required this.singbox,
     required this.configOptionRepository,
     required this.profilePathResolver,
-  });
+    QwdttRunner? qwdttRunner,
+  }) : _qwdttRunner = qwdttRunner ?? AndroidQwdttRunner();
 
   final Ref ref;
 
@@ -59,6 +61,7 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
 
   final ConfigOptionRepository configOptionRepository;
   final ProfilePathResolver profilePathResolver;
+  final QwdttRunner _qwdttRunner;
 
   SingboxConfigOption? _configOptionsSnapshot;
   @override
@@ -126,9 +129,16 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
               await _prepareAdminBgService(activeProfile);
               return unit;
             }, (err, st) => err is ConnectionFailure ? err : ConnectionFailure.unexpected(err, st)).flatMap(
-              (_) => _resolveConfigPath(
-                activeProfile,
-              ).flatMap((resolved) => singbox.start(resolved.path, resolved.name, disableMemoryLimit)),
+              (_) => _resolveConfigPath(activeProfile).flatMap(
+                (resolved) => singbox
+                    .start(resolved.path, resolved.name, disableMemoryLimit)
+                    .orElse(
+                      (failure) => TaskEither(() async {
+                        await _qwdttRunner.stopAll();
+                        return left(failure);
+                      }),
+                    ),
+              ),
             ),
       );
 
@@ -327,7 +337,11 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
   }
 
   @override
-  TaskEither<ConnectionFailure, Unit> disconnect() => singbox.stop().mapLeft(UnexpectedConnectionFailure.new);
+  TaskEither<ConnectionFailure, Unit> disconnect() => TaskEither(() async {
+    final res = await singbox.stop().mapLeft(UnexpectedConnectionFailure.new).run();
+    await _qwdttRunner.stopAll();
+    return res;
+  });
 
   static String _serviceMode(SingboxConfigOption options) =>
       options.routerMode ? 'router' : (options.enableTun ? 'vpn' : (options.setSystemProxy ? 'system-proxy' : 'proxy'));
@@ -356,52 +370,97 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
     });
   }
 
-  TaskEither<ConnectionFailure, ({String path, String name})> _resolveConfigPath(
-    ProfileEntity activeProfile,
-  ) => TaskEither.tryCatch(() async {
-    final mtsBsEnabled = ref.read(mtsBsEnabledProvider);
-    if (!mtsBsEnabled) {
-      if (CustomTunnelLinkParser.isCoreUnsupportedProfile(activeProfile.populatedHeaders)) {
-        throw const ConnectionFailure.invalidConfig(
-          'hiddify-core (sing-box) does not include native wdtt/qwdtt/VK Team dialers yet. '
-          'The link is stored in Hiddify, but connecting requires a compatible external tunnel client or custom core.',
+  TaskEither<ConnectionFailure, ({String path, String name})> _resolveConfigPath(ProfileEntity activeProfile) =>
+      TaskEither.tryCatch(() async {
+        final mtsBsEnabled = ref.read(mtsBsEnabledProvider);
+        if (!mtsBsEnabled) {
+          await _qwdttRunner.stopAll();
+          final profileFile = profilePathResolver.file(activeProfile.id);
+          final rawContent = await profileFile.exists() ? await profileFile.readAsString() : '';
+          final extracted = CustomTunnelLinkParser.extractFromContent(rawContent);
+          var qwdttLinks = extracted.qwdttLinks;
+          if (qwdttLinks.isEmpty) {
+            final headerUris = CustomTunnelLinkParser.qwdttUrisFromHeaders(activeProfile.populatedHeaders);
+            if (headerUris.isNotEmpty) {
+              qwdttLinks = headerUris
+                  .map(CustomTunnelLinkParser.parseLine)
+                  .whereType<CustomTunnelLink>()
+                  .where((l) => l.isQwdttTunnel)
+                  .toList(growable: false);
+            }
+          }
+
+          if (qwdttLinks.isNotEmpty) {
+            if (!_qwdttRunner.isSupported) {
+              if (extracted.standardLines.isEmpty && !rawContent.trimLeft().startsWith('{')) {
+                throw const ConnectionFailure.invalidConfig(
+                  'Built-in qWDTT / WDTT tunnel runner is currently supported on Android arm64.',
+                );
+              }
+              return (path: profileFile.path, name: activeProfile.name);
+            }
+            try {
+              final ports = await _qwdttRunner.startTunnels(qwdttLinks.map((l) => l.rawUri).toList(growable: false));
+              final rewritten = QwdttConfigRewriter.rewrite(
+                rawContent: rawContent,
+                qwdttLinks: qwdttLinks,
+                socksPorts: ports,
+              );
+              final ext = rewritten.isJson ? 'json' : 'txt';
+              final outFile = File('${directories.workingDir.path}/qwdtt_resolved.$ext');
+              await outFile.writeAsString(rewritten.content, flush: true);
+              loggy.info(
+                'qWDTT tunnel ready: ${qwdttLinks.length} local SOCKS5 outbound(s) on port(s) ${ports.join(', ')}',
+              );
+              return (path: outFile.path, name: activeProfile.name);
+            } catch (err) {
+              await _qwdttRunner.stopAll();
+              if (err is ConnectionFailure) rethrow;
+              throw ConnectionFailure.invalidConfig('qWDTT tunnel failed to start: $err');
+            }
+          }
+
+          if (CustomTunnelLinkParser.isCoreUnsupportedProfile(activeProfile.populatedHeaders)) {
+            throw const ConnectionFailure.invalidConfig(
+              'VK Team / MRTT links are stored, but hiddify-core does not include native VK Team dialers yet.',
+            );
+          }
+          return (path: profileFile.path, name: activeProfile.name);
+        }
+        await _qwdttRunner.stopAll();
+
+        final contents = <String>[];
+        final seenIds = <String>{};
+        Future<void> collectProfile(String id) async {
+          if (!seenIds.add(id)) return;
+          final file = profilePathResolver.file(id);
+          if (await file.exists()) {
+            contents.add(await file.readAsString());
+          }
+        }
+
+        await collectProfile(activeProfile.id);
+        final profileRepo = await ref.read(profileRepositoryProvider.future);
+        final allProfiles = await profileRepo.watchAll().first;
+        if (allProfiles.isRight()) {
+          for (final profile in allProfiles.getOrElse((_) => const [])) {
+            await collectProfile(profile.id);
+          }
+        }
+
+        final built = MtsBsChainBuilder.buildFromProfileContents(contents);
+        if (built == null) {
+          throw const ConnectionFailure.invalidConfig('МТС БС: no AnyTLS or VLESS outbounds found in your profiles.');
+        }
+
+        final chainFile = File('${directories.workingDir.path}/mts_bs_chain.json');
+        await chainFile.writeAsString(built.toPrettyJson(), flush: true);
+        loggy.info(
+          'МТС БС proxy chain prepared: ${built.chainedOutboundTags.length} outbound(s) via '
+          '${MtsBsChainConfig.proxyHost}:${MtsBsChainConfig.proxyPort}',
         );
-      }
-      return (path: profilePathResolver.file(activeProfile.id).path, name: activeProfile.name);
-    }
-
-    final contents = <String>[];
-    final seenIds = <String>{};
-    Future<void> collectProfile(String id) async {
-      if (!seenIds.add(id)) return;
-      final file = profilePathResolver.file(id);
-      if (await file.exists()) {
-        contents.add(await file.readAsString());
-      }
-    }
-
-    await collectProfile(activeProfile.id);
-    final profileRepo = await ref.read(profileRepositoryProvider.future);
-    final allProfiles = await profileRepo.watchAll().first;
-    if (allProfiles.isRight()) {
-      for (final profile in allProfiles.getOrElse((_) => const [])) {
-        await collectProfile(profile.id);
-      }
-    }
-
-    final built = MtsBsChainBuilder.buildFromProfileContents(contents);
-    if (built == null) {
-      throw const ConnectionFailure.invalidConfig('МТС БС: no AnyTLS or VLESS outbounds found in your profiles.');
-    }
-
-    final chainFile = File('${directories.workingDir.path}/mts_bs_chain.json');
-    await chainFile.writeAsString(built.toPrettyJson(), flush: true);
-    loggy.info(
-      'МТС БС proxy chain prepared: ${built.chainedOutboundTags.length} outbound(s) via '
-      '${MtsBsChainConfig.proxyHost}:${MtsBsChainConfig.proxyPort}',
-    );
-    return (path: chainFile.path, name: '${activeProfile.name} (МТС БС)');
-  }, (err, st) => err is ConnectionFailure ? err : ConnectionFailure.unexpected(err, st));
+        return (path: chainFile.path, name: '${activeProfile.name} (МТС БС)');
+      }, (err, st) => err is ConnectionFailure ? err : ConnectionFailure.unexpected(err, st));
 
   @visibleForTesting
   TaskEither<ConnectionFailure, Unit> applyConfigOption(ProfileEntity prof) =>

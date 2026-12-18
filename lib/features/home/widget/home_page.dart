@@ -247,8 +247,8 @@ class HomePage extends HookConsumerWidget {
       protocolBadge: customBadge,
       coreUnsupportedNotice: isCoreUnsupported
           ? (isRu
-                ? 'Ссылки qWDTT / WDTT / VK Team сохранены, но встроенное ядро hiddify-core (sing-box) не содержит нативного транспорта для них.'
-                : 'qWDTT / WDTT / VK Team links are stored, but precompiled hiddify-core (sing-box) does not include native dialers for them.')
+                ? 'Ссылки VK Team / MRTT сохранены, но встроенное ядро hiddify-core (sing-box) пока не содержит нативного транспорта для них.'
+                : 'VK Team / MRTT links are stored, but precompiled hiddify-core (sing-box) does not include native dialers for them yet.')
           : null,
       extraContent: subInfo == null
           ? null
