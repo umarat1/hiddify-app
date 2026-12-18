@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:ui';
 
+import 'package:hiddify/features/home/model/cloud_glass_wallpaper.dart';
 import 'package:hiddify/features/home/notifier/auto_url_test_notifier.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -185,6 +187,9 @@ class CloudGlassStrings {
     required this.proxiesTooltip,
     required this.settingsTooltip,
     required this.homeTooltip,
+    this.wallpaperTooltip = 'Wallpaper',
+    this.wallpaperTitle = 'Background wallpaper',
+    this.wallpaperFromGallery = 'From gallery',
   });
 
   final String vpnConnectionHeader;
@@ -211,6 +216,9 @@ class CloudGlassStrings {
   final String proxiesTooltip;
   final String settingsTooltip;
   final String homeTooltip;
+  final String wallpaperTooltip;
+  final String wallpaperTitle;
+  final String wallpaperFromGallery;
 
   factory CloudGlassStrings.forLocale(Locale locale) {
     final isRu = locale.languageCode.toLowerCase() == 'ru';
@@ -241,6 +249,9 @@ class CloudGlassStrings {
         proxiesTooltip: 'Прокси',
         settingsTooltip: 'Настройки',
         homeTooltip: 'Главная',
+        wallpaperTooltip: 'Обои',
+        wallpaperTitle: 'Фоновые обои',
+        wallpaperFromGallery: 'Из галереи',
       );
     }
     return const CloudGlassStrings(
@@ -301,6 +312,8 @@ class CloudGlassHome extends StatelessWidget {
     this.activeTesting = false,
     this.statusSubtitle,
     this.strings,
+    this.wallpaper = CloudGlassWallpaper.defaultCloud,
+    this.onOpenWallpaper,
   });
 
   final List<GlassProfile> profiles;
@@ -324,6 +337,12 @@ class CloudGlassHome extends StatelessWidget {
   final bool activeTesting;
   final String? statusSubtitle;
   final CloudGlassStrings? strings;
+
+  /// Stored wallpaper value (see [CloudGlassWallpaper]).
+  final String wallpaper;
+
+  /// Opens the wallpaper picker; the button is hidden when null.
+  final VoidCallback? onOpenWallpaper;
 
   String _formatDelay(GlassProfile? p, CloudGlassStrings s) {
     if (p == null) return '—';
@@ -416,7 +435,7 @@ class CloudGlassHome extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           RepaintBoundary(
-            child: CustomPaint(painter: CloudGlassPainter(palette: palette)),
+            child: CloudGlassBackground(palette: palette, wallpaper: wallpaper),
           ),
           SafeArea(
             child: DefaultTextStyle.merge(
@@ -870,6 +889,13 @@ class CloudGlassHome extends StatelessWidget {
                             icon: Icon(Icons.settings_outlined, color: palette.textPrimary),
                             tooltip: s.settingsTooltip,
                           ),
+                          if (onOpenWallpaper != null)
+                            IconButton(
+                              key: const ValueKey('cloud_glass_wallpaper_button'),
+                              onPressed: onOpenWallpaper,
+                              icon: Icon(Icons.wallpaper_rounded, color: palette.textPrimary),
+                              tooltip: s.wallpaperTooltip,
+                            ),
                         ],
                       ),
                       radius: 20,
@@ -958,6 +984,60 @@ class _GlassIntervalPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Full-screen Cloud Glass background: the painted gradient by default, or a
+/// bundled/custom photo with a subtle dark scrim for text readability.
+class CloudGlassBackground extends StatelessWidget {
+  const CloudGlassBackground({super.key, required this.palette, required this.wallpaper});
+
+  final CloudGlassPalette palette;
+  final String wallpaper;
+
+  @override
+  Widget build(BuildContext context) {
+    final gradient = CustomPaint(painter: CloudGlassPainter(palette: palette));
+    final value = CloudGlassWallpaper.normalize(wallpaper);
+    Widget? photo;
+    final asset = CloudGlassWallpaper.assetFor(value);
+    final customPath = CloudGlassWallpaper.customPath(value);
+    if (asset != null) {
+      photo = Image.asset(
+        asset,
+        key: ValueKey('cloud_glass_wallpaper_$value'),
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, _, _) => gradient,
+      );
+    } else if (customPath != null) {
+      final file = File(customPath);
+      if (file.existsSync()) {
+        photo = Image.file(
+          file,
+          key: const ValueKey('cloud_glass_wallpaper_custom'),
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, _, _) => gradient,
+        );
+      }
+    }
+    if (photo == null) {
+      return KeyedSubtree(key: const ValueKey('cloud_glass_wallpaper_default_cloud'), child: gradient);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        gradient,
+        photo,
+        ColoredBox(
+          key: const ValueKey('cloud_glass_wallpaper_scrim'),
+          color: Colors.black.withValues(alpha: palette.isDark ? 0.22 : 0.10),
+        ),
+      ],
     );
   }
 }

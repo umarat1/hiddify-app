@@ -13,8 +13,10 @@ import 'package:hiddify/features/connection/data/mts_bs_chain_builder.dart';
 import 'package:hiddify/features/connection/model/connection_status.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/connection/notifier/mts_bs_notifier.dart';
+import 'package:hiddify/features/home/model/cloud_glass_wallpaper.dart';
 import 'package:hiddify/features/home/notifier/auto_url_test_notifier.dart';
 import 'package:hiddify/features/home/widget/cloud_glass_home.dart';
+import 'package:hiddify/features/home/widget/cloud_glass_wallpaper_sheet.dart';
 import 'package:hiddify/features/profile/data/custom_tunnel_link_parser.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
@@ -44,6 +46,7 @@ class HomePage extends HookConsumerWidget {
     final connectionStatus = connectionAsync.asData?.value ?? const Disconnected();
     final serviceRunning = ref.watch(serviceRunningProvider);
     final mtsBsEnabled = ref.watch(mtsBsEnabledProvider);
+    final wallpaper = ref.watch(cloudGlassWallpaperProvider);
     final autoTestState = ref.watch(autoUrlTestProvider);
 
     final (uplink, downlink) = ref.watch(
@@ -160,6 +163,14 @@ class HomePage extends HookConsumerWidget {
       onAdd: () => ref.read(bottomSheetsNotifierProvider.notifier).showAddProfile(),
       onProxies: () => context.goNamed('proxies'),
       onSettings: () => context.goNamed('settings'),
+      wallpaper: wallpaper,
+      onOpenWallpaper: () => showCloudGlassWallpaperSheet(
+        context,
+        current: () => ref.read(cloudGlassWallpaperProvider),
+        onSelected: (value) => ref.read(cloudGlassWallpaperProvider.notifier).update(value),
+        strings: CloudGlassStrings.forLocale(locale),
+        ru: isRu,
+      ),
     );
   }
 
