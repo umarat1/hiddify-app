@@ -1,0 +1,120 @@
+# Builds the installable nova Android arm64 APK (Cloud Glass UI + embedded libqwdtt.so).
+# Release builds are signed with the debug key when no keystore is configured
+# (android/app/build.gradle), so the APK can be installed directly over previous builds.
+name: Build Cloud Glass APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/cloud-glass-ui]
+    paths:
+      - '.github/workflows/build-cloud-glass-apk.yml'
+      - 'lib/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'pubspec.*'
+      - 'Makefile'
+      - 'dependencies.properties'
+
+env:
+  CHANNEL: prod
+  QWDTT_REPO: https://github.com/makriq-org/qwdtt.git
+  QWDTT_COMMIT: d73765eb618296e345fa43dcf6a0a7934eb1deeb
+
+jobs:
+  apk:
+    name: android-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Set up Go for libqwdtt.so
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Build embedded libqwdtt.so (arm64-v8a)
+        env:
+          GOTOOLCHAIN: auto
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/qwdtt
+          git clone "$QWDTT_REPO" /tmp/qwdtt
+          cd /tmp/qwdtt
+          git checkout --detach "$QWDTT_COMMIT"
+          cd go_client
+          mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a"
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0             go build -trimpath -ldflags='-s -w -checklinkname=0'             -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so" .
+          chmod 755 "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so"
+          ls -lh "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so"
+          file "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libqwdtt.so"
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      # Flutter 3.50.2, make android-apk-install-deps, then make android-apk-prepare
+      # (pub get, slang, build_runner, download hiddify-lib-android.tar.gz of core v6.1.0).
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: android-apk
+
+      - name: Show native libraries
+        run: |
+          ls -la android/app/libs
+          ls -la android/app/src/main/jniLibs/arm64-v8a
+
+      - name: Resolve Maven Central through Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-central-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Build arm64 release APK
+        run: |
+          set -o pipefail
+          APP_COMMIT="$(git rev-parse --short=7 HEAD)"
+          for wait in 90 180 0; do
+            if flutter build apk --release --target-platform android-arm64 --split-per-abi               --target lib/main_prod.dart               --dart-define=commit="$APP_COMMIT" 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if [[ $wait == 0 ]] || ! grep -qE 'status code 429|Could not (GET|resolve)|while downloading artifacts' build.log; then
+              exit 1
+            fi
+            echo "::warning::a download failed; building again in ${wait}s"
+            sleep "$wait"
+          done
+
+      - name: Collect and verify nova-arm64.apk
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          ls -R build/app/outputs
+          apk=build/app/outputs/flutter-apk
+          cp "$apk"/*arm64-v8a*.apk out/nova-arm64.apk
+          ls -lh out/nova-arm64.apk
+          test -s out/nova-arm64.apk
+          unzip -l out/nova-arm64.apk | grep 'lib/arm64-v8a/libqwdtt.so'
+
+      - name: Upload nova-arm64.apk
+        uses: actions/upload-artifact@v7
+        with:
+          name: nova-arm64-apk
+          path: out
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error

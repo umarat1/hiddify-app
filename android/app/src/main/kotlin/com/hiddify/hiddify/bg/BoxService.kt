@@ -21,6 +21,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.Observer
 import com.hiddify.hiddify.AppCrashRecorder
 import com.hiddify.hiddify.Application
+import com.hiddify.hiddify.QwdttProcessManager
 import com.hiddify.hiddify.R
 import com.hiddify.hiddify.Settings
 import com.hiddify.hiddify.constant.Action
@@ -362,6 +363,7 @@ class BoxService(
     private var startJob: Job? = null
 
     private fun stopService() {
+        QwdttProcessManager.stopAll()
         // a stop while the kill switch blocks: the user lets the traffic out
         if (status.value == Status.Stopped) return releaseBlock()
         if (status.value == Status.Stopping) return

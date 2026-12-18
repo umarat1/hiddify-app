@@ -93,3 +93,6 @@ firebase_app_id_file.json
 
 # os-lab test report and its screenshots (kept next to the code, never committed)
 /lab-report/
+
+# Built reproducibly from makriq-org/qwdtt in CI / local build
+android/app/src/main/jniLibs/*/libqwdtt.so

@@ -7,6 +7,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:hiddify/core/db/db.dart';
 
 import 'package:hiddify/core/utils/exception_handler.dart';
+import 'package:hiddify/features/profile/data/custom_tunnel_link_parser.dart';
 import 'package:hiddify/features/profile/data/profile_credentials.dart';
 import 'package:hiddify/features/profile/data/profile_data_mapper.dart';
 import 'package:hiddify/features/profile/data/profile_data_source.dart';
@@ -262,33 +263,67 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
         }
         return (profEntity, takesLink);
         // a cancelled duplicate stays a cancelByUser, not an unexpected failure
-      }, (error, stackTrace) => error is ProfileFailure ? error : ProfileFailure.unexpected(error, stackTrace)).flatMap((
-        found,
-      ) {
-        final (profEntity, takesLink) = found;
-        // if profile is null, generate id
-        final id = profEntity?.id ?? const Uuid().v4();
-        final file = _profilePathResolver.file(id);
-        final tempFile = _profilePathResolver.tempFile(id);
-        // what the server sent, for the details of a profile that can not be read
-        ReceivedSubscription? received;
-        final TaskEither<ProfileFailure, Unit> task;
-        if (profEntity != null && profEntity is RemoteProfileEntity) {
-          // Update
-          final remote = userOverride != null ? profEntity.copyWith(userOverride: userOverride) : profEntity;
-          task = _profileParser
-              .updateRemote(
-                rp: remote,
-                tempFilePath: tempFile.path,
-                cancelToken: cancelToken,
-                onRetry: onRetry,
-                onReceived: (r) => received = r,
-              )
-              .flatMap(
-                // what the user gave its OpenVPN servers is in the profile as stored now, not in what the
-                // server sends: it is read before the new one takes its place
-                (profEntity) => _storedConfig(file).flatMap(
-                  (before) =>
+      }, (error, stackTrace) => error is ProfileFailure ? error : ProfileFailure.unexpected(error, stackTrace)).flatMap(
+        (found) {
+          final (profEntity, takesLink) = found;
+          // if profile is null, generate id
+          final id = profEntity?.id ?? const Uuid().v4();
+          final file = _profilePathResolver.file(id);
+          final tempFile = _profilePathResolver.tempFile(id);
+          // what the server sent, for the details of a profile that can not be read
+          ReceivedSubscription? received;
+          final TaskEither<ProfileFailure, Unit> task;
+          if (profEntity != null && profEntity is RemoteProfileEntity) {
+            // Update
+            final remote = userOverride != null ? profEntity.copyWith(userOverride: userOverride) : profEntity;
+            task = _profileParser
+                .updateRemote(
+                  rp: remote,
+                  tempFilePath: tempFile.path,
+                  cancelToken: cancelToken,
+                  onRetry: onRetry,
+                  onReceived: (r) => received = r,
+                )
+                .flatMap(
+                  // what the user gave its OpenVPN servers is in the profile as stored now, not in what the
+                  // server sends: it is read before the new one takes its place
+                  (profEntity) => _storedConfig(file).flatMap(
+                    (before) =>
+                        validateConfig(
+                              file.path,
+                              tempFile.path,
+                              ProfileParser.profileOverrideHelper(profile: profEntity),
+                              false,
+                            )
+                            .mapLeft((failure) => _withReceived(failure, received))
+                            .flatMap((_) => _keepOvpnUserEdits(file, before))
+                            .flatMap((_) => _markServerless(profEntity, file))
+                            .flatMap(
+                              (profEntity) => TaskEither.tryCatch(() async {
+                                // the download with the new link succeeded: the profile keeps it
+                                if (takesLink) {
+                                  await _profileDataSource.edit(id, ProfileEntriesCompanion(url: Value(remote.url)));
+                                }
+                                await _profileDataSource.edit(id, profEntity);
+                                return unit;
+                              }, ProfileFailure.unexpected),
+                            ),
+                  ),
+                );
+          } else {
+            // Add
+            task = _profileParser
+                .addRemote(
+                  id: id,
+                  url: normalizeUrlHost(url),
+                  tempFilePath: tempFile.path,
+                  userOverride: userOverride,
+                  cancelToken: cancelToken,
+                  onRetry: onRetry,
+                  onReceived: (r) => received = r,
+                )
+                .flatMap(
+                  (profEntity) =>
                       validateConfig(
                             file.path,
                             tempFile.path,
@@ -296,59 +331,25 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
                             false,
                           )
                           .mapLeft((failure) => _withReceived(failure, received))
-                          .flatMap((_) => _keepOvpnUserEdits(file, before))
                           .flatMap((_) => _markServerless(profEntity, file))
                           .flatMap(
                             (profEntity) => TaskEither.tryCatch(() async {
-                              // the download with the new link succeeded: the profile keeps it
-                              if (takesLink) {
-                                await _profileDataSource.edit(id, ProfileEntriesCompanion(url: Value(remote.url)));
-                              }
-                              await _profileDataSource.edit(id, profEntity);
+                              await _profileDataSource.insert(profEntity);
                               return unit;
                             }, ProfileFailure.unexpected),
                           ),
-                ),
-              );
-        } else {
-          // Add
-          task = _profileParser
-              .addRemote(
-                id: id,
-                url: normalizeUrlHost(url),
-                tempFilePath: tempFile.path,
-                userOverride: userOverride,
-                cancelToken: cancelToken,
-                onRetry: onRetry,
-                onReceived: (r) => received = r,
-              )
-              .flatMap(
-                (profEntity) =>
-                    validateConfig(
-                          file.path,
-                          tempFile.path,
-                          ProfileParser.profileOverrideHelper(profile: profEntity),
-                          false,
-                        )
-                        .mapLeft((failure) => _withReceived(failure, received))
-                        .flatMap((_) => _markServerless(profEntity, file))
-                        .flatMap(
-                          (profEntity) => TaskEither.tryCatch(() async {
-                            await _profileDataSource.insert(profEntity);
-                            return unit;
-                          }, ProfileFailure.unexpected),
-                        ),
-              );
-        }
-        // The task is lazy: run it inside the try, so finally runs after it, not before.
-        return TaskEither(() async {
-          try {
-            return await task.run();
-          } finally {
-            if (tempFile.existsSync()) tempFile.deleteSync();
+                );
           }
-        });
-      });
+          // The task is lazy: run it inside the try, so finally runs after it, not before.
+          return TaskEither(() async {
+            try {
+              return await task.run();
+            } finally {
+              if (tempFile.existsSync()) tempFile.deleteSync();
+            }
+          });
+        },
+      );
 
   @override
   TaskEither<ProfileFailure, String> addLocal(String content, {UserOverride? userOverride}) =>
@@ -357,7 +358,22 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
         final file = _profilePathResolver.file(id);
         final tempFile = _profilePathResolver.tempFile(id);
         try {
-          await tempFile.writeAsString(content);
+          final customExtracted = CustomTunnelLinkParser.extractFromContent(content);
+          if (customExtracted.isOnlyCustomLinks) {
+            await tempFile.writeAsString(content);
+            await file.writeAsString(content);
+            final task = _profileParser
+                .addLocal(id: id, content: content, tempFilePath: tempFile.path, userOverride: userOverride)
+                .flatMap(
+                  (profEntity) => TaskEither.tryCatch(() async {
+                    await _profileDataSource.insert(profEntity);
+                    return id;
+                  }, ProfileFailure.unexpected),
+                );
+            return (await task.run()).getOrElse((l) => throw l);
+          }
+          final contentForCore = customExtracted.hasCustomLinks ? customExtracted.standardLines.join('\n') : content;
+          await tempFile.writeAsString(contentForCore);
           final task = _profileParser
               .addLocal(id: id, content: content, tempFilePath: tempFile.path, userOverride: userOverride)
               .flatMap(
@@ -443,19 +459,22 @@ class ProfileRepositoryImpl with ExceptionHandler, InfraLogger implements Profil
 
   /// [entry] marked serverless only, or not, from the config the core just stored for it at [file]
   /// ([ProfileParser.withServerless]); a stored config that can not be read marks nothing.
-  static TaskEither<ProfileFailure, ProfileEntriesCompanion> _markServerless(ProfileEntriesCompanion entry, File file) =>
-      _storedConfig(file).map((stored) => ProfileParser.withServerless(entry, stored ?? ''));
+  static TaskEither<ProfileFailure, ProfileEntriesCompanion> _markServerless(
+    ProfileEntriesCompanion entry,
+    File file,
+  ) => _storedConfig(file).map((stored) => ProfileParser.withServerless(entry, stored ?? ''));
 
   /// The stored profile at [file], just updated, with what the user gave its OpenVPN endpoints in
   /// [before], the profile as it was: their credentials and the server certificates they trusted,
   /// which the server does not send (see [ProfileCredentials.carryOvpnUserEdits]).
-  static TaskEither<ProfileFailure, Unit> _keepOvpnUserEdits(File file, String? before) => TaskEither.tryCatch(() async {
-    if (before == null || !ProfileCredentials.hasOvpnEndpoint(before)) return unit;
-    final now = await file.readAsString();
-    final kept = ProfileCredentials.carryOvpnUserEdits(before, now);
-    if (kept != now) await file.writeAsString(kept, flush: true);
-    return unit;
-  }, ProfileFailure.unexpected);
+  static TaskEither<ProfileFailure, Unit> _keepOvpnUserEdits(File file, String? before) =>
+      TaskEither.tryCatch(() async {
+        if (before == null || !ProfileCredentials.hasOvpnEndpoint(before)) return unit;
+        final now = await file.readAsString();
+        final kept = ProfileCredentials.carryOvpnUserEdits(before, now);
+        if (kept != now) await file.writeAsString(kept, flush: true);
+        return unit;
+      }, ProfileFailure.unexpected);
 
   /// A profile the core can not read carries what was read, for the user to see in the details.
   static ProfileFailure _withReceived(ProfileFailure failure, ReceivedSubscription? received) => switch (failure) {

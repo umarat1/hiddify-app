@@ -103,6 +103,13 @@ void main() {
     final handle = tester.ensureSemantics();
     await pumpShell(tester, size: const Size(400, 800), mobile: true);
 
+    // The Cloud Glass home (/home) draws its own floating bar, so the outer
+    // bottom bar is hidden there; it stays on every other mobile page.
+    expect(find.byType(NavigationBar), findsNothing);
+    GoRouter.of(tester.element(find.text('page /home'))).go('/settings');
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+
     for (final title in ['Home', 'Settings']) {
       expect(destination(title), findsOne);
     }

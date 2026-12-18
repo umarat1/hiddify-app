@@ -71,6 +71,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
         flutterEngine.plugins.add(LogHandler())
         flutterEngine.plugins.add(HomeWidgetHandler(this))
         flutterEngine.plugins.add(OpenedFilesHandler())
+        flutterEngine.plugins.add(QwdttRunnerHandler(this))
 //        flutterEngine.plugins.add(GroupsChannel(lifecycleScope))
 //        flutterEngine.plugins.add(ActiveGroupsChannel(lifecycleScope))
 //        flutterEngine.plugins.add(StatsChannel(lifecycleScope))
@@ -173,6 +174,7 @@ class MainActivity : FlutterFragmentActivity(), ServiceConnection.Callback {
     }
 
     override fun onDestroy() {
+        QwdttProcessManager.stopAll()
         connection.disconnect()
         super.onDestroy()
     }

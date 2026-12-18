@@ -25,6 +25,8 @@ class MyAdaptiveLayout extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(translationsProvider).requireValue;
+    final currentPath = GoRouterState.of(context).uri.path;
+    final hideOuterBottomBar = currentPath == '/home' || currentPath == '/home/';
     // focus switch management
     final primaryFocusHash = useState<int?>(null);
     final navScopeNode = useFocusScopeNode();
@@ -124,7 +126,11 @@ class MyAdaptiveLayout extends HookConsumerWidget {
                       Expanded(child: Semantics(container: true, child: navigationShell)),
                     ],
                   ),
-            bottomNavigationBar: isMobileBreakpoint
+            // The Cloud Glass home draws its own floating quick-route bar, so the
+            // outer Material bottom bar is hidden on the Home root (/home) only.
+            // Every other mobile page (Settings branch, Proxies and other pages
+            // pushed inside Home) keeps it, so the user can always get back.
+            bottomNavigationBar: isMobileBreakpoint && !hideOuterBottomBar
                 ? FocusScope(
                     node: navScopeNode,
                     child: NavigationBar(
