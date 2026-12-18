@@ -1,0 +1,93 @@
+# Builds installable Android APKs (arm64-v8a, armeabi-v7a, x86_64 and universal) of the
+# Cloud Glass UI branch. Release builds are signed with the debug key when no keystore is
+# configured (android/app/build.gradle), so the APKs can be installed directly.
+name: Build Cloud Glass APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/cloud-glass-ui]
+    paths:
+      - '.github/workflows/build-cloud-glass-apk.yml'
+      - 'lib/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'pubspec.*'
+      - 'Makefile'
+      - 'dependencies.properties'
+
+env:
+  CHANNEL: prod
+
+jobs:
+  apk:
+    name: android-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+
+      # Flutter 3.50.2, make android-apk-install-deps, then make android-apk-prepare
+      # (pub get, slang, build_runner, download hiddify-lib-android.tar.gz of core v6.1.0).
+      - uses: ./.github/actions/setup-flutter
+        with:
+          platform: android-apk
+
+      - name: Show the core library
+        run: ls -la android/app/libs
+
+      - name: Resolve Maven Central through Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-central-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Build
+        run: |
+          set -o pipefail
+          for wait in 90 180 0; do
+            if make android-apk-release 2>&1 | tee build.log; then exit 0; fi
+            if [[ $wait == 0 ]] || ! grep -qE 'status code 429|Could not (GET|resolve)|while downloading artifacts' build.log; then
+              exit 1
+            fi
+            echo "::warning::a download failed; building again in ${wait}s"
+            sleep "$wait"
+          done
+
+      - name: Collect the APKs
+        run: |
+          mkdir out
+          ls -R build/app/outputs
+          apk=build/app/outputs/flutter-apk
+          cp $apk/*arm64-v8a*.apk out/Hiddify-CloudGlass-arm64.apk || echo "no arm64 apk"
+          cp $apk/*armeabi-v7a*.apk out/Hiddify-CloudGlass-arm7.apk || echo "no arm7 apk"
+          cp $apk/*x86_64*.apk out/Hiddify-CloudGlass-x86_64.apk || echo "no x64 apk"
+          cp $apk/app-release.apk out/Hiddify-CloudGlass-universal.apk || echo "no universal apk"
+          ls -la out
+          test -s out/Hiddify-CloudGlass-arm64.apk
+
+      - name: Upload the APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: hiddify-cloud-glass-apk
+          path: out
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
