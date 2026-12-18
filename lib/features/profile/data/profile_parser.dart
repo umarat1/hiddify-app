@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:fpdart/fpdart.dart';
 import 'package:hiddify/core/db/db.dart';
 import 'package:hiddify/core/model/optional_range.dart';
+import 'package:hiddify/features/profile/data/custom_tunnel_link_parser.dart';
 import 'package:hiddify/features/profile/data/profile_data_mapper.dart';
 import 'package:hiddify/features/profile/data/subscription_identity.dart';
 import 'package:hiddify/features/profile/model/download_problem.dart';
@@ -350,7 +351,14 @@ class ProfileParser with InfraLogger {
     Map<String, dynamic>? remoteHeaders,
   }) => Either.tryCatch(() {
     final contentHeaders = _parseHeadersFromContent(content);
-    return _mergeAndValidateHeaders(contentHeaders, remoteHeaders ?? {});
+    final merged = _mergeAndValidateHeaders(contentHeaders, remoteHeaders ?? {});
+    final extracted = CustomTunnelLinkParser.extractFromContent(content);
+    if (extracted.hasCustomLinks) {
+      merged.addAll(
+        CustomTunnelLinkParser.buildMetadataHeaders(extracted.links, coreUnsupportedOnly: extracted.isOnlyCustomLinks),
+      );
+    }
+    return merged;
   }, ProfileFailure.unexpected);
 
   static Map<String, dynamic> _mergeAndValidateHeaders(
@@ -562,12 +570,17 @@ class ProfileParser with InfraLogger {
       return ProxyType.wireguard.label;
     }
     // a .ovpn file: its certificate inline (or the server's pinned, peer-fingerprint), and the server it connects to
-    if ((content.contains('<ca>') || content.contains('peer-fingerprint')) && RegExp(r'^\s*remote\s', multiLine: true).hasMatch(content)) {
+    if ((content.contains('<ca>') || content.contains('peer-fingerprint')) &&
+        RegExp(r'^\s*remote\s', multiLine: true).hasMatch(content)) {
       return 'OpenVPN';
     }
     final lines = content.split('\n');
     String? name;
     for (final line in lines) {
+      if (CustomTunnelLinkParser.parseLine(line) case final customLink?) {
+        name ??= customLink.name;
+        continue;
+      }
       final uri = Uri.tryParse(line);
       if (uri == null) continue;
       final fragment = uri.hasFragment ? Uri.decodeComponent(uri.fragment.split(" -> ")[0]) : null;

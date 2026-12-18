@@ -9,8 +9,11 @@ import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/core/router/dialog/widgets/admin_bg_service_dialogs.dart';
 import 'package:hiddify/core/utils/exception_handler.dart';
+import 'package:hiddify/features/connection/data/mts_bs_chain_builder.dart';
 import 'package:hiddify/features/connection/model/connection_failure.dart';
 import 'package:hiddify/features/connection/model/connection_status.dart';
+import 'package:hiddify/features/connection/notifier/mts_bs_notifier.dart';
+import 'package:hiddify/features/profile/data/custom_tunnel_link_parser.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/data/profile_path_resolver.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
@@ -123,11 +126,9 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
               await _prepareAdminBgService(activeProfile);
               return unit;
             }, (err, st) => err is ConnectionFailure ? err : ConnectionFailure.unexpected(err, st)).flatMap(
-              (_) => singbox.start(
-                profilePathResolver.file(activeProfile.id).path,
-                activeProfile.name,
-                disableMemoryLimit,
-              ),
+              (_) => _resolveConfigPath(
+                activeProfile,
+              ).flatMap((resolved) => singbox.start(resolved.path, resolved.name, disableMemoryLimit)),
             ),
       );
 
@@ -348,11 +349,59 @@ class ConnectionRepositoryImpl with ExceptionHandler, InfraLogger implements Con
         return disconnect().flatMap((_) => connect(activeProfile, disableMemoryLimit));
       }
       // hot reload when possible, restart otherwise
-      return singbox
-          .reload(profilePathResolver.file(activeProfile.id).path, activeProfile.name, disableMemoryLimit)
-          .mapLeft(UnexpectedConnectionFailure.new);
+      return _resolveConfigPath(activeProfile).flatMap(
+        (resolved) =>
+            singbox.reload(resolved.path, resolved.name, disableMemoryLimit).mapLeft(UnexpectedConnectionFailure.new),
+      );
     });
   }
+
+  TaskEither<ConnectionFailure, ({String path, String name})> _resolveConfigPath(
+    ProfileEntity activeProfile,
+  ) => TaskEither.tryCatch(() async {
+    final mtsBsEnabled = ref.read(mtsBsEnabledProvider);
+    if (!mtsBsEnabled) {
+      if (CustomTunnelLinkParser.isCoreUnsupportedProfile(activeProfile.populatedHeaders)) {
+        throw const ConnectionFailure.invalidConfig(
+          'hiddify-core (sing-box) does not include native wdtt/qwdtt/VK Team dialers yet. '
+          'The link is stored in Hiddify, but connecting requires a compatible external tunnel client or custom core.',
+        );
+      }
+      return (path: profilePathResolver.file(activeProfile.id).path, name: activeProfile.name);
+    }
+
+    final contents = <String>[];
+    final seenIds = <String>{};
+    Future<void> collectProfile(String id) async {
+      if (!seenIds.add(id)) return;
+      final file = profilePathResolver.file(id);
+      if (await file.exists()) {
+        contents.add(await file.readAsString());
+      }
+    }
+
+    await collectProfile(activeProfile.id);
+    final profileRepo = await ref.read(profileRepositoryProvider.future);
+    final allProfiles = await profileRepo.watchAll().first;
+    if (allProfiles.isRight()) {
+      for (final profile in allProfiles.getOrElse((_) => const [])) {
+        await collectProfile(profile.id);
+      }
+    }
+
+    final built = MtsBsChainBuilder.buildFromProfileContents(contents);
+    if (built == null) {
+      throw const ConnectionFailure.invalidConfig('МТС БС: no AnyTLS or VLESS outbounds found in your profiles.');
+    }
+
+    final chainFile = File('${directories.workingDir.path}/mts_bs_chain.json');
+    await chainFile.writeAsString(built.toPrettyJson(), flush: true);
+    loggy.info(
+      'МТС БС proxy chain prepared: ${built.chainedOutboundTags.length} outbound(s) via '
+      '${MtsBsChainConfig.proxyHost}:${MtsBsChainConfig.proxyPort}',
+    );
+    return (path: chainFile.path, name: '${activeProfile.name} (МТС БС)');
+  }, (err, st) => err is ConnectionFailure ? err : ConnectionFailure.unexpected(err, st));
 
   @visibleForTesting
   TaskEither<ConnectionFailure, Unit> applyConfigOption(ProfileEntity prof) =>
